@@ -133,6 +133,82 @@ function set_advanced_settings_change_handler() {
 
 
 /**
+ * Show "Migrate database from" only for CryoSPARC v5 images, since v4 ignores it.
+ *
+ * Nothing here rewrites a field's value. the data directory is the
+ * user's choice, and the migrate-from path stays a record of where the data came
+ * from.
+ */
+function selected_version_is_v5() {
+  let tag = $('#batch_connect_session_context_SINGULARITY_IMAGE_TAG').val();
+  return typeof tag === 'string' && tag.startsWith('5.');
+}
+
+/**
+ * Like toggle_visibility_of_form_group(), but does NOT clear the value when
+ * hiding -- hiding a field is not a reason to discard what it records.
+ */
+function toggle_visibility_keep_value(form_id, show) {
+  let parent = $(form_id).parent();
+  if (show) {
+    parent.show();
+  } else {
+    parent.hide();
+  }
+}
+
+/**
+ * Help text that only applies to CryoSPARC v5.
+ *
+ * This lives here rather than in form.yml's `help:` because it wouldn't hide the other way
+ */
+const V5_HELP_ID = 'cryosparc-v5-datadir-help';
+
+const V5_HELP_HTML = [
+  '<div id="' + V5_HELP_ID + '" class="help-block form-text text-muted">',
+  'For CryoSPARC v5, enter a <strong>new, empty directory</strong>, for example ',
+  '<code>/sdf/group/cryoem/g/C###/.../cryosparc-v5</code>. ',
+  'Do <strong>not</strong> point this at your existing v4 directory: your v4 ',
+  'database is copied here and upgraded, and the original is deliberately left ',
+  'untouched so you can still start a v4 session. Reusing the same directory ',
+  'for both would remove that safety net.',
+  '<br><br>',
+  'If this path already contains a database that CryoSPARC v5 did not create, ',
+  'the session will refuse to start rather than risk damaging it.',
+  '</div>'
+].join('');
+
+function toggle_v5_only_help(show) {
+  let existing = $('#' + V5_HELP_ID);
+  if (show) {
+    if (existing.length === 0) {
+      $('#batch_connect_session_context_CRYOSPARC_DATADIR').after(V5_HELP_HTML);
+    }
+  } else {
+    existing.remove();
+  }
+}
+
+function image_tag_change_handler() {
+  let is_v5 = selected_version_is_v5();
+  toggle_visibility_keep_value(
+    '#batch_connect_session_context_CRYOSPARC_MIGRATE_FROM',
+    is_v5
+  );
+  toggle_v5_only_help(is_v5);
+}
+
+function set_image_tag_change_handler() {
+  // Deferred to document-ready: if form.js happens to run before the select
+  // exists, both the initial call and the binding would silently do nothing.
+  $(function () {
+    let tag_input = $('#batch_connect_session_context_SINGULARITY_IMAGE_TAG');
+    image_tag_change_handler();
+    tag_input.on('change', image_tag_change_handler);
+  });
+}
+
+/**
  * Main
  */
 
@@ -143,3 +219,4 @@ function set_advanced_settings_change_handler() {
 // Install event handlers
 //set_node_type_change_handler();
 set_advanced_settings_change_handler();
+set_image_tag_change_handler();
